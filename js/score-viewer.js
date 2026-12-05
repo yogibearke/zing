@@ -430,6 +430,25 @@ const ScoreViewer = (() => {
 
             selectedRaw.sort((a, b) => a.startDivs - b.startDivs);
 
+            // Als een meerstemmige balk (bv. Tenor/Bas op 1 balk) in een homoritmische maat
+            // de gedeelde tekst enkel op één van de stemmen heeft staan, neem die over op gelijke telposities
+            const measureHasOwnLyrics = selectedRaw.some(ev => ev.noteEl && ev.noteEl.querySelector('lyric text'));
+            let sharedLyricsByStartDivs = null;
+            if (!measureHasOwnLyrics && partVoices.length > 1) {
+              sharedLyricsByStartDivs = {};
+              Object.keys(rawByVoice).forEach(otherVid => {
+                if (otherVid === targetVoiceId) return;
+                (rawByVoice[otherVid] || []).forEach(otherEv => {
+                  if (otherEv.note !== 'REST' && otherEv.noteEl && !sharedLyricsByStartDivs[otherEv.startDivs]) {
+                    const lEls = otherEv.noteEl.querySelectorAll('lyric');
+                    if (lEls && lEls.length > 0) {
+                      sharedLyricsByStartDivs[otherEv.startDivs] = lEls;
+                    }
+                  }
+                });
+              });
+            }
+
             const mNotes = [];
             const mLyricTokens = {};
             let filledDivs = 0;
@@ -459,9 +478,14 @@ const ScoreViewer = (() => {
               mNotes.push(noteObj);
               filledDivs = Math.max(filledDivs, ev.startDivs + ev.durDivs);
 
-              // Lyric extractie
-              if (ev.noteEl) {
-                const lyrics = ev.noteEl.querySelectorAll('lyric');
+              // Lyric extractie (inclusief gedeelde balktekst bij homoritmische passages)
+              const ownLyrics = ev.noteEl ? ev.noteEl.querySelectorAll('lyric') : null;
+              const lyrics = (ownLyrics && ownLyrics.length > 0)
+                ? ownLyrics
+                : (ev.note !== 'REST' && sharedLyricsByStartDivs && sharedLyricsByStartDivs[ev.startDivs]
+                    ? sharedLyricsByStartDivs[ev.startDivs]
+                    : null);
+              if (lyrics) {
                 lyrics.forEach(lyr => {
                   const vNum = lyr.getAttribute('number') || '1';
                   const txtEl = lyr.querySelector('text');

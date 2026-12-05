@@ -722,7 +722,7 @@ document.addEventListener('DOMContentLoaded', () => {
   async function refreshScoresCatalog() {
     const scoreSelect = document.getElementById('score-select');
     const pillarPartituren = ContentData.pillars.find(p => p.id === 'partituren');
-    const CATALOG_CACHE_KEY = 'zing_scores_catalog_meta_v5';
+    const CATALOG_CACHE_KEY = 'zing_scores_catalog_meta_v6';
     let hashOpened = false;
 
     function syncScoresToUI(serverScores) {

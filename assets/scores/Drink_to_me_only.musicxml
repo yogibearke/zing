@@ -6,7 +6,7 @@
     <creator type="composer">Traditional / Ben Jonson</creator>
     <encoding>
       <software>MuseScore Studio 4.7.6</software>
-      <encoding-date>2026-11-09</encoding-date>
+      <encoding-date>2026-12-06</encoding-date>
       <supports element="accidental" type="yes"/>
       <supports element="beam" type="yes"/>
       <supports element="print" attribute="new-page" type="yes" value="yes"/>
@@ -1237,11 +1237,11 @@
         <type>eighth</type>
         <stem>up</stem>
         <beam number="1">begin</beam>
-        <lyric number="1" default-y="-49.98" relative-x="13.43" relative-y="-30">
+        <lyric number="1" default-y="-49.98" relative-x="7.67" relative-y="-30">
           <syllabic>single</syllabic>
           <text>But</text>
           </lyric>
-        <lyric number="2" default-y="-74.17" relative-x="13.43" relative-y="-30">
+        <lyric number="2" default-y="-74.17" relative-x="7.67" relative-y="-30">
           <syllabic>single</syllabic>
           <text>Since</text>
           </lyric>
@@ -1256,11 +1256,11 @@
         <type>eighth</type>
         <stem>up</stem>
         <beam number="1">continue</beam>
-        <lyric number="1" default-y="-49.98" relative-x="13.43" relative-y="-30">
+        <lyric number="1" default-y="-49.98" relative-x="7.67" relative-y="-30">
           <syllabic>single</syllabic>
           <text>might</text>
           </lyric>
-        <lyric number="2" default-y="-74.17" relative-x="13.43" relative-y="-30">
+        <lyric number="2" default-y="-74.17" relative-x="7.67" relative-y="-30">
           <syllabic>single</syllabic>
           <text>when</text>
           </lyric>
@@ -2542,11 +2542,11 @@
         <type>eighth</type>
         <stem>up</stem>
         <beam number="1">begin</beam>
-        <lyric number="1" default-y="-51.33" relative-x="13.43" relative-y="-30">
+        <lyric number="1" default-y="-51.33" relative-x="7.67" relative-y="-30">
           <syllabic>single</syllabic>
           <text>But</text>
           </lyric>
-        <lyric number="2" default-y="-75.52" relative-x="13.43" relative-y="-30">
+        <lyric number="2" default-y="-75.52" relative-x="7.67" relative-y="-30">
           <syllabic>single</syllabic>
           <text>Since</text>
           </lyric>
@@ -2561,11 +2561,11 @@
         <type>eighth</type>
         <stem>up</stem>
         <beam number="1">continue</beam>
-        <lyric number="1" default-y="-51.33" relative-x="13.43" relative-y="-30">
+        <lyric number="1" default-y="-51.33" relative-x="7.67" relative-y="-30">
           <syllabic>single</syllabic>
           <text>might</text>
           </lyric>
-        <lyric number="2" default-y="-75.52" relative-x="13.43" relative-y="-30">
+        <lyric number="2" default-y="-75.52" relative-x="7.67" relative-y="-30">
           <syllabic>single</syllabic>
           <text>when</text>
           </lyric>
@@ -3802,13 +3802,15 @@
         <notations>
           <slur type="start" bezier-x="22.954912" bezier-y="-17.008996" number="1"/>
           </notations>
-        <lyric number="1" default-x="2.54" default-y="-40.48" relative-y="-30">
+        <lyric number="1" default-x="0.12" default-y="-40.48" relative-y="-30">
           <syllabic>end</syllabic>
           <text>vine;</text>
+          <extend/>
           </lyric>
-        <lyric number="2" default-x="2.66" default-y="-64.67" relative-y="-30">
+        <lyric number="2" default-x="0.36" default-y="-64.67" relative-y="-30">
           <syllabic>single</syllabic>
           <text>me;</text>
+          <extend/>
           </lyric>
         </note>
       <note default-x="126.33" default-y="-283.79">
@@ -3823,14 +3825,6 @@
         <notations>
           <slur type="stop" number="1" bezier-x="-22.954912" bezier-y="-17.008996"/>
           </notations>
-        <lyric number="1" default-y="-40.48" relative-y="-30">
-          <syllabic>single</syllabic>
-          <text>But</text>
-          </lyric>
-        <lyric number="2" default-y="-64.67" relative-y="-30">
-          <syllabic>single</syllabic>
-          <text>Since</text>
-          </lyric>
         </note>
       <note default-x="216.13" default-y="-278.79">
         <rest/>
@@ -3854,11 +3848,11 @@
         <notations>
           <tied type="start"/>
           </notations>
-        <lyric number="1" default-y="-40.48" relative-x="13.43" relative-y="-30">
+        <lyric number="1" default-y="-40.48" relative-x="7.67" relative-y="-30">
           <syllabic>single</syllabic>
           <text>But</text>
           </lyric>
-        <lyric number="2" default-y="-64.67" relative-x="13.43" relative-y="-30">
+        <lyric number="2" default-y="-64.67" relative-x="7.67" relative-y="-30">
           <syllabic>single</syllabic>
           <text>Since</text>
           </lyric>
@@ -3877,11 +3871,11 @@
         <notations>
           <tied type="stop"/>
           </notations>
-        <lyric number="1" default-y="-40.48" relative-x="13.43" relative-y="-30">
+        <lyric number="1" default-y="-40.48" relative-x="7.67" relative-y="-30">
           <syllabic>single</syllabic>
           <text>might</text>
           </lyric>
-        <lyric number="2" default-y="-64.67" relative-x="13.43" relative-y="-30">
+        <lyric number="2" default-y="-64.67" relative-x="7.67" relative-y="-30">
           <syllabic>single</syllabic>
           <text>when</text>
           </lyric>

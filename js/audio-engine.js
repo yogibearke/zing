@@ -417,11 +417,21 @@ const AudioEngine = (() => {
 
   // Speel een noot met MuseScore Koorgeluid (Choir Aahs GM 53 + warme vocale formant-synthese)
   function playChoirTone(freq, duration = 1.0, volumeMultiplier = 1.0) {
+    const vol = Math.max(0, Math.min(2.0, typeof volumeMultiplier === 'number' ? volumeMultiplier : 1.0));
+    if (vol <= 0.0001) return;
+
     const audioCtx = getContext();
     const now = audioCtx.currentTime;
     const dest = masterCompressor || audioCtx.destination;
     const sustainTime = Math.max(0.22, duration);
     const releaseTime = 0.28;
+
+    const voiceGain = audioCtx.createGain();
+    voiceGain.gain.setValueAtTime(vol, now);
+    voiceGain.connect(dest);
+    if (reverbNode) {
+      voiceGain.connect(reverbNode);
+    }
 
     // 1. Gebruik echte SoundFont Choir Aahs sample indien geladen
     const sampleMatch = findClosestChoirSample(freq);
@@ -442,16 +452,13 @@ const AudioEngine = (() => {
 
       const envGain = audioCtx.createGain();
       const attackTime = Math.min(0.045, sustainTime * 0.22);
-      envGain.gain.setValueAtTime(0.001 * volumeMultiplier, now);
-      envGain.gain.linearRampToValueAtTime(0.84 * volumeMultiplier, now + attackTime);
-      envGain.gain.setValueAtTime(0.80 * volumeMultiplier, now + Math.max(attackTime + 0.01, sustainTime * 0.94));
+      envGain.gain.setValueAtTime(0.001, now);
+      envGain.gain.linearRampToValueAtTime(0.84, now + attackTime);
+      envGain.gain.setValueAtTime(0.80, now + Math.max(attackTime + 0.01, sustainTime * 0.94));
       envGain.gain.exponentialRampToValueAtTime(0.0001, now + sustainTime + releaseTime);
 
       source.connect(envGain);
-      envGain.connect(dest);
-      if (reverbNode) {
-        envGain.connect(reverbNode);
-      }
+      envGain.connect(voiceGain);
 
       source.start(now);
       source.stop(now + sustainTime + releaseTime + 0.05);
@@ -461,9 +468,9 @@ const AudioEngine = (() => {
     // 2. Vocale Formant-Koor Synthese ("Aah"-koor met 3 vocale formanten & natuurlijk vibrato)
     const noteGain = audioCtx.createGain();
     const attackTime = Math.min(0.07, sustainTime * 0.28);
-    noteGain.gain.setValueAtTime(0.0001 * volumeMultiplier, now);
-    noteGain.gain.linearRampToValueAtTime(0.55 * volumeMultiplier, now + attackTime);
-    noteGain.gain.setValueAtTime(0.50 * volumeMultiplier, now + Math.max(attackTime + 0.01, sustainTime * 0.9));
+    noteGain.gain.setValueAtTime(0.0001, now);
+    noteGain.gain.linearRampToValueAtTime(0.55, now + attackTime);
+    noteGain.gain.setValueAtTime(0.50, now + Math.max(attackTime + 0.01, sustainTime * 0.9));
     noteGain.gain.exponentialRampToValueAtTime(0.0001, now + sustainTime + releaseTime);
 
     const warmthFilter = audioCtx.createBiquadFilter();
@@ -472,10 +479,7 @@ const AudioEngine = (() => {
     warmthFilter.Q.setValueAtTime(0.7, now);
     warmthFilter.connect(noteGain);
 
-    noteGain.connect(dest);
-    if (reverbNode) {
-      noteGain.connect(reverbNode);
-    }
+    noteGain.connect(voiceGain);
 
     // Drie parallelle klinker-formantfilters (koor "Aah" / "Ooh" resonantie)
     const formants = [

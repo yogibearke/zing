@@ -30,13 +30,16 @@ const ScoreViewer = (() => {
     if (!voiceMapOrSoprano) return [];
 
     let voiceArrays = [];
+    let voiceKeys = [];
     if (Array.isArray(voiceMapOrSoprano)) {
       voiceArrays = [voiceMapOrSoprano, ...restVoices].filter(v => Array.isArray(v) && v.length > 0);
+      voiceKeys = voiceArrays.map((_, idx) => `v${idx}`);
     } else if (typeof voiceMapOrSoprano === 'object') {
-      const keys = Object.keys(voiceMapOrSoprano).filter(k => k !== 'tutti' && Array.isArray(voiceMapOrSoprano[k]));
+      const keys = Object.keys(voiceMapOrSoprano).filter(k => k !== 'tutti' && Array.isArray(voiceMapOrSoprano[k]) && voiceMapOrSoprano[k].length > 0);
       if (keys.length === 0) return [];
       if (keys.length === 1) return voiceMapOrSoprano[keys[0]] || [];
-      voiceArrays = keys.map(k => voiceMapOrSoprano[k]).filter(v => Array.isArray(v) && v.length > 0);
+      voiceKeys = keys;
+      voiceArrays = keys.map(k => voiceMapOrSoprano[k]);
     }
     if (voiceArrays.length === 0) return [];
 
@@ -70,12 +73,15 @@ const ScoreViewer = (() => {
       if (sliceDur <= 0) continue;
 
       const activeNotes = [];
+      const activeByVoice = {};
+      const voiceSteps = {};
       const onsetEvents = [];
       let refEvent = null;
       let refStartTick = 0;
 
       for (let v = 0; v < voiceTimelines.length; v++) {
         const tl = voiceTimelines[v];
+        const vKey = voiceKeys[v];
         while (pointers[v] < tl.length && tl[pointers[v]].endTick <= sliceStart) {
           pointers[v]++;
         }
@@ -89,10 +95,18 @@ const ScoreViewer = (() => {
             ? ev.notes.filter(n => n && n !== 'REST')
             : (ev.note && ev.note !== 'REST' ? [ev.note] : []);
           evNotes.forEach(n => activeNotes.push(n));
+          if (vKey) {
+            activeByVoice[vKey] = evNotes;
+          }
 
-          if (ev.startTick === sliceStart && !ev.tiedContinuation && evNotes.length > 0) {
-            const sDur = ev.soundDur || ev.dur || sliceDur;
-            evNotes.forEach(n => onsetEvents.push({ note: n, soundDur: sDur }));
+          if (ev.startTick === sliceStart) {
+            if (vKey) {
+              voiceSteps[vKey] = true;
+            }
+            if (!ev.tiedContinuation && evNotes.length > 0) {
+              const sDur = ev.soundDur || ev.dur || sliceDur;
+              evNotes.forEach(n => onsetEvents.push({ note: n, soundDur: sDur, voiceKey: vKey }));
+            }
           }
         }
       }
@@ -106,6 +120,8 @@ const ScoreViewer = (() => {
 
       tuttiSteps.push({
         notes: activeNotes.length > 0 ? activeNotes : ['REST'],
+        activeByVoice,
+        voiceSteps,
         onsetEvents,
         dur: sliceDur,
         measureIndex,
@@ -708,9 +724,7 @@ const ScoreViewer = (() => {
 
     // Create wrapper for voice pills
     const pillsWrapper = document.createElement('div');
-    pillsWrapper.style.display = 'flex';
-    pillsWrapper.style.gap = '6px';
-    pillsWrapper.style.alignItems = 'center';
+    pillsWrapper.className = 'voice-pills-group';
 
     sortedKeys.forEach(key => {
       const info = VOICE_CONFIG[key] || { label: key, name: key };
@@ -731,16 +745,11 @@ const ScoreViewer = (() => {
     const volumeContainer = document.createElement('div');
     volumeContainer.id = 'other-voices-volume-container';
     volumeContainer.style.display = selectedVoice === 'tutti' ? 'none' : 'flex';
-    volumeContainer.style.alignItems = 'center';
-    volumeContainer.style.gap = '8px';
-    volumeContainer.style.marginLeft = 'auto';
 
     const volumeLabel = document.createElement('label');
     volumeLabel.htmlFor = 'other-voices-volume-slider';
-    volumeLabel.style.fontSize = '0.85rem';
-    volumeLabel.style.color = '#64748b';
-    volumeLabel.style.whiteSpace = 'nowrap';
-    volumeLabel.textContent = 'Volume andere stemmen:';
+    volumeLabel.className = 'other-voices-volume-label';
+    volumeLabel.textContent = 'Andere stemmen:';
 
     const volumeSlider = document.createElement('input');
     volumeSlider.id = 'other-voices-volume-slider';
@@ -748,8 +757,6 @@ const ScoreViewer = (() => {
     volumeSlider.min = '0';
     volumeSlider.max = '100';
     volumeSlider.value = otherVoicesVolume;
-    volumeSlider.style.width = '120px';
-    volumeSlider.style.cursor = 'pointer';
     volumeSlider.addEventListener('input', (e) => {
       otherVoicesVolume = parseInt(e.target.value, 10);
       updateVolumeDisplay();
@@ -757,9 +764,6 @@ const ScoreViewer = (() => {
 
     const volumeDisplay = document.createElement('span');
     volumeDisplay.id = 'other-voices-volume-display';
-    volumeDisplay.style.fontSize = '0.85rem';
-    volumeDisplay.style.color = '#64748b';
-    volumeDisplay.style.minWidth = '30px';
     volumeDisplay.textContent = `${otherVoicesVolume}%`;
 
     volumeContainer.appendChild(volumeLabel);
@@ -779,9 +783,10 @@ const ScoreViewer = (() => {
     const scoreData = SCORES[activeScoreKey];
     if (!scoreData) return [];
     if (scoreData.voices) {
-      if (selectedVoice === 'tutti') {
+      if (scoreData.voices.tutti && scoreData.voices.tutti.length > 0) {
         return scoreData.voices.tutti;
-      } else if (scoreData.voices[selectedVoice]) {
+      }
+      if (scoreData.voices[selectedVoice]) {
         return scoreData.voices[selectedVoice];
       }
     }
@@ -1534,6 +1539,8 @@ const ScoreViewer = (() => {
     return 0;
   }
 
+  let lastCursorOrderStep = undefined;
+
   // Spring rechtstreeks naar een specifieke maat + tel (ook over herhalingen heen indien nodig)
   function jumpCursorToNotePosition(targetMeasureIndex, targetBeatOffset = 0, targetOrderStep = null) {
     if (!osmdInstance || !osmdInstance.cursor || !osmdInstance.cursor.iterator) return;
@@ -1586,6 +1593,7 @@ const ScoreViewer = (() => {
         osmdInstance.cursor.next();
         beatGuard++;
       }
+      lastCursorOrderStep = typeof targetOrderStep === 'number' ? targetOrderStep : undefined;
     } catch (e) {
       console.warn('Fout bij positioneren van cursor:', targetMeasureIndex, targetBeatOffset, e);
     }
@@ -1612,11 +1620,12 @@ const ScoreViewer = (() => {
         return;
       }
 
-      const prevNote = notes[stepIndex - 1];
-      const sameMeasureOccurrence = prevNote &&
-        prevNote.orderStep !== undefined &&
+      const refOrderStep = lastCursorOrderStep !== undefined
+        ? lastCursorOrderStep
+        : (notes[stepIndex - 1] ? notes[stepIndex - 1].orderStep : undefined);
+      const sameMeasureOccurrence = refOrderStep !== undefined &&
         targetOrderStep !== undefined &&
-        prevNote.orderStep === targetOrderStep;
+        refOrderStep === targetOrderStep;
 
       if (sameMeasureOccurrence && it.CurrentMeasureIndex === targetMeasure) {
         let guard = 0;
@@ -1657,6 +1666,7 @@ const ScoreViewer = (() => {
         }
       }
 
+      lastCursorOrderStep = targetOrderStep;
       scrollScoreContainerToCursor(false);
     } catch (e) {
       console.warn('Cursor sync waarschuwing:', e);
@@ -1719,7 +1729,6 @@ const ScoreViewer = (() => {
       return;
     }
 
-    const scoreData = SCORES[activeScoreKey];
     const stepToPlay = currentStep;
     const currentNote = notes[stepToPlay];
     const stepDur = currentNote.dur; // 1.0 = kwartnoot
@@ -1729,93 +1738,63 @@ const ScoreViewer = (() => {
       ? AudioEngine.playChoirNote
       : AudioEngine.playNote;
 
-    // Determine which voices to play and at what volume
-    const voicesToPlay = {}; // voiceKey -> volumeMultiplier
-
-    if (selectedVoice === 'tutti' && scoreData && scoreData.voices) {
-      // Tutti mode: play all voices at full volume
-      Object.keys(scoreData.voices).forEach(voiceKey => {
-        if (voiceKey !== 'tutti') {
-          voicesToPlay[voiceKey] = 1.0;
+    if (currentNote.onsetEvents && Array.isArray(currentNote.onsetEvents)) {
+      // Meerstemmige tijd-uitgelijnde weergave (Tutti = alle stemmen 100%, Solo = gekozen stem 100% + andere stemmen op slider-%):
+      // elke stem behoudt exact zijn eigen ritme, inzetmoment en nootduur zonder verschuiving!
+      const otherVolMult = Math.max(0, Math.min(1, otherVoicesVolume / 100));
+      currentNote.onsetEvents.forEach(ev => {
+        if (!ev || !ev.note || ev.note === 'REST') return;
+        let vol = 1.0;
+        if (selectedVoice !== 'tutti' && ev.voiceKey) {
+          if (ev.voiceKey === selectedVoice) {
+            vol = 1.0;
+          } else if (otherVolMult > 0) {
+            vol = otherVolMult;
+          } else {
+            return;
+          }
         }
+        const evSec = (ev.soundDur || stepDur) * (60 / currentBpm);
+        playScoreNote(ev.note, Math.min(evSec * 1.06, 10.0), vol);
       });
-    } else if (selectedVoice !== 'tutti') {
-      // Single voice mode: play selected voice at full volume
-      voicesToPlay[selectedVoice] = 1.0;
 
-      // Add other voices at reduced volume if volume > 0
-      if (otherVoicesVolume > 0 && scoreData && scoreData.voices) {
-        const otherVoicesVolumeMultiplier = otherVoicesVolume / 100;
-        Object.keys(scoreData.voices).forEach(voiceKey => {
-          if (voiceKey !== 'tutti' && voiceKey !== selectedVoice) {
-            voicesToPlay[voiceKey] = otherVoicesVolumeMultiplier;
+      let topNoteForHighlight = null;
+      if (selectedVoice !== 'tutti' && currentNote.activeByVoice) {
+        const vActive = currentNote.activeByVoice[selectedVoice];
+        topNoteForHighlight = (Array.isArray(vActive) && vActive.length > 0) ? vActive[0] : null;
+      } else {
+        const activeArr = Array.isArray(currentNote.notes) ? currentNote.notes.filter(n => n && n !== 'REST') : [];
+        topNoteForHighlight = activeArr.length > 0 ? activeArr[0] : null;
+      }
+      AudioEngine.highlightSungKey(topNoteForHighlight);
+
+      // Verplaats OSMD-cursor bij Solo enkel op tellen waar de gekozen stem daadwerkelijk een noot/rust heeft
+      if (selectedVoice === 'tutti' || stepToPlay === 0 || !currentNote.voiceSteps || currentNote.voiceSteps[selectedVoice]) {
+        syncCursorToStep(stepToPlay);
+      }
+    } else if (currentNote.notes && Array.isArray(currentNote.notes)) {
+      // Divisi-akkoord binnen 1-stemmig stuk
+      if (!(currentNote.tiedContinuation && stepToPlay > 0)) {
+        currentNote.notes.forEach(n => {
+          if (n && n !== 'REST') {
+            playScoreNote(n, Math.min(soundDuration * 1.06, 10.0), 1.0);
           }
         });
       }
+      const topNote = currentNote.notes[currentNote.notes.length - 1];
+      AudioEngine.highlightSungKey(topNote && topNote !== 'REST' ? topNote : null);
+      syncCursorToStep(stepToPlay);
+    } else if (currentNote.note && currentNote.note !== 'REST') {
+      // 1-stemmig stuk (bv. Calypso / Banaha): houd overgebonden noten vloeiend aan
+      if (!(currentNote.tiedContinuation && stepToPlay > 0)) {
+        playScoreNote(currentNote.note, Math.min(soundDuration * 1.06, 10.0), 1.0);
+      }
+      AudioEngine.highlightSungKey(currentNote.note);
+      syncCursorToStep(stepToPlay);
+    } else {
+      AudioEngine.highlightSungKey(null);
+      syncCursorToStep(stepToPlay);
     }
-
-    // Play all voices for this step
-    let topNoteForHighlight = null;
-    Object.entries(voicesToPlay).forEach(([voiceKey, volumeMultiplier]) => {
-      let voiceNotes = null;
-      if (voiceKey === selectedVoice && notes) {
-        voiceNotes = notes;
-      } else if (scoreData && scoreData.voices && scoreData.voices[voiceKey]) {
-        voiceNotes = scoreData.voices[voiceKey];
-      }
-
-      if (voiceNotes && voiceNotes.length > stepToPlay) {
-        const noteData = voiceNotes[stepToPlay];
-        if (!noteData) return;
-
-        // Record top note for keyboard highlighting (only from main voice)
-        if (voiceKey === selectedVoice && !topNoteForHighlight) {
-          if (noteData.onsetEvents && Array.isArray(noteData.onsetEvents)) {
-            const activeArr = noteData.onsetEvents.filter(ev => ev && ev.note && ev.note !== 'REST');
-            if (activeArr.length > 0) {
-              topNoteForHighlight = activeArr[0].note;
-            }
-          } else if (noteData.notes && Array.isArray(noteData.notes)) {
-            const activeArr = noteData.notes.filter(n => n && n !== 'REST');
-            if (activeArr.length > 0) {
-              topNoteForHighlight = activeArr[0];
-            }
-          } else if (noteData.note && noteData.note !== 'REST') {
-            topNoteForHighlight = noteData.note;
-          }
-        }
-
-        // Play onset events (Tutti mode with exact timings)
-        if (noteData.onsetEvents && Array.isArray(noteData.onsetEvents)) {
-          noteData.onsetEvents.forEach(ev => {
-            if (ev && ev.note && ev.note !== 'REST') {
-              const evSec = (ev.soundDur || stepDur) * (60 / currentBpm);
-              playScoreNote(ev.note, Math.min(evSec * 1.06, 10.0), volumeMultiplier);
-            }
-          });
-        }
-        // Play divisi chords
-        else if (noteData.notes && Array.isArray(noteData.notes)) {
-          if (!(noteData.tiedContinuation && stepToPlay > 0)) {
-            noteData.notes.forEach(n => {
-              if (n && n !== 'REST') {
-                playScoreNote(n, Math.min(soundDuration * 1.06, 10.0), volumeMultiplier);
-              }
-            });
-          }
-        }
-        // Play single notes
-        else if (noteData.note && noteData.note !== 'REST') {
-          if (!(noteData.tiedContinuation && stepToPlay > 0)) {
-            playScoreNote(noteData.note, Math.min(soundDuration * 1.06, 10.0), volumeMultiplier);
-          }
-        }
-      }
-    });
-
-    AudioEngine.highlightSungKey(topNoteForHighlight);
-
-    syncCursorToStep(stepToPlay);
 
     currentStep = stepToPlay + 1;
 
@@ -1845,6 +1824,7 @@ const ScoreViewer = (() => {
     isPlayingCompanion = true;
     currentStep = 0;
     nextNoteTargetTime = 0;
+    lastCursorOrderStep = undefined;
 
     const btn = document.getElementById('btn-play-companion');
     const icon = document.getElementById('play-btn-icon');
@@ -1887,6 +1867,7 @@ const ScoreViewer = (() => {
   function stopCompanion() {
     isPlayingCompanion = false;
     currentStep = 0;
+    lastCursorOrderStep = undefined;
     if (companionInterval) {
       clearTimeout(companionInterval);
       companionInterval = null;

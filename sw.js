@@ -1,5 +1,5 @@
 // Zing! Service Worker - Network First Strategy
-const CACHE_NAME = 'zing-v66';
+const CACHE_NAME = 'zing-v67';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

@@ -10,6 +10,7 @@ const ScoreViewer = (() => {
   let currentBpm = 120;
   let currentStep = 0;
   let selectedVoice = 'sopraan'; // 'sopraan', 'alt', 'tenor', 'bas', 'tutti'
+  let otherVoicesVolume = 0; // 0-100, volume of other voices relative to main voice
 
   function setBpm(newBpm) {
     currentBpm = Math.max(40, Math.min(220, Math.round(newBpm)));
@@ -692,6 +693,8 @@ const ScoreViewer = (() => {
 
     // Meerstemmig lied: toon balk en genereer knoppen
     container.style.display = 'flex';
+    container.style.alignItems = 'center';
+    container.style.gap = '12px';
     pillsBar.innerHTML = '';
 
     const order = ['solo', 'sopraan', 'mezzo', 'alt', 'tenor', 'bariton', 'bas'];
@@ -703,6 +706,12 @@ const ScoreViewer = (() => {
       selectedVoice = sortedKeys[0];
     }
 
+    // Create wrapper for voice pills
+    const pillsWrapper = document.createElement('div');
+    pillsWrapper.style.display = 'flex';
+    pillsWrapper.style.gap = '6px';
+    pillsWrapper.style.alignItems = 'center';
+
     sortedKeys.forEach(key => {
       const info = VOICE_CONFIG[key] || { label: key, name: key };
       const btn = document.createElement('button');
@@ -713,8 +722,57 @@ const ScoreViewer = (() => {
       btn.addEventListener('click', () => {
         setVoicePart(key);
       });
-      pillsBar.appendChild(btn);
+      pillsWrapper.appendChild(btn);
     });
+
+    pillsBar.appendChild(pillsWrapper);
+
+    // Create volume slider for other voices (only show when not in Tutti mode)
+    const volumeContainer = document.createElement('div');
+    volumeContainer.id = 'other-voices-volume-container';
+    volumeContainer.style.display = selectedVoice === 'tutti' ? 'none' : 'flex';
+    volumeContainer.style.alignItems = 'center';
+    volumeContainer.style.gap = '8px';
+    volumeContainer.style.marginLeft = 'auto';
+
+    const volumeLabel = document.createElement('label');
+    volumeLabel.htmlFor = 'other-voices-volume-slider';
+    volumeLabel.style.fontSize = '0.85rem';
+    volumeLabel.style.color = '#64748b';
+    volumeLabel.style.whiteSpace = 'nowrap';
+    volumeLabel.textContent = 'Volume andere stemmen:';
+
+    const volumeSlider = document.createElement('input');
+    volumeSlider.id = 'other-voices-volume-slider';
+    volumeSlider.type = 'range';
+    volumeSlider.min = '0';
+    volumeSlider.max = '100';
+    volumeSlider.value = otherVoicesVolume;
+    volumeSlider.style.width = '120px';
+    volumeSlider.style.cursor = 'pointer';
+    volumeSlider.addEventListener('input', (e) => {
+      otherVoicesVolume = parseInt(e.target.value, 10);
+      updateVolumeDisplay();
+    });
+
+    const volumeDisplay = document.createElement('span');
+    volumeDisplay.id = 'other-voices-volume-display';
+    volumeDisplay.style.fontSize = '0.85rem';
+    volumeDisplay.style.color = '#64748b';
+    volumeDisplay.style.minWidth = '30px';
+    volumeDisplay.textContent = `${otherVoicesVolume}%`;
+
+    volumeContainer.appendChild(volumeLabel);
+    volumeContainer.appendChild(volumeSlider);
+    volumeContainer.appendChild(volumeDisplay);
+    pillsBar.appendChild(volumeContainer);
+  }
+
+  function updateVolumeDisplay() {
+    const displayEl = document.getElementById('other-voices-volume-display');
+    if (displayEl) {
+      displayEl.textContent = `${otherVoicesVolume}%`;
+    }
   }
 
   function getActiveNotes() {
@@ -1661,6 +1719,7 @@ const ScoreViewer = (() => {
       return;
     }
 
+    const scoreData = SCORES[activeScoreKey];
     const stepToPlay = currentStep;
     const currentNote = notes[stepToPlay];
     const stepDur = currentNote.dur; // 1.0 = kwartnoot
@@ -1670,39 +1729,91 @@ const ScoreViewer = (() => {
       ? AudioEngine.playChoirNote
       : AudioEngine.playNote;
 
-    if (currentNote.onsetEvents && Array.isArray(currentNote.onsetEvents)) {
-      // Tutti met exacte stem-onsets (lange noten klinken rustig door zonder heraanslag op 16e noten)
-      currentNote.onsetEvents.forEach(ev => {
-        if (ev && ev.note && ev.note !== 'REST') {
-          const evSec = (ev.soundDur || stepDur) * (60 / currentBpm);
-          playScoreNote(ev.note, Math.min(evSec * 1.06, 10.0));
+    // Determine which voices to play and at what volume
+    const voicesToPlay = {}; // voiceKey -> volumeMultiplier
+
+    if (selectedVoice === 'tutti' && scoreData && scoreData.voices) {
+      // Tutti mode: play all voices at full volume
+      Object.keys(scoreData.voices).forEach(voiceKey => {
+        if (voiceKey !== 'tutti') {
+          voicesToPlay[voiceKey] = 1.0;
         }
       });
-      const activeArr = Array.isArray(currentNote.notes) ? currentNote.notes.filter(n => n && n !== 'REST') : [];
-      const topNote = activeArr.length > 0 ? activeArr[0] : null;
-      AudioEngine.highlightSungKey(topNote);
-    } else if (currentNote.notes && Array.isArray(currentNote.notes)) {
-      // Divisi-akkoord binnen 1 stempartij (bv. Bas octaaf-divisi)
-      if (!(currentNote.tiedContinuation && stepToPlay > 0)) {
-        currentNote.notes.forEach(n => {
-          if (n && n !== 'REST') {
-            playScoreNote(n, Math.min(soundDuration * 1.06, 10.0));
+    } else if (selectedVoice !== 'tutti') {
+      // Single voice mode: play selected voice at full volume
+      voicesToPlay[selectedVoice] = 1.0;
+
+      // Add other voices at reduced volume if volume > 0
+      if (otherVoicesVolume > 0 && scoreData && scoreData.voices) {
+        const otherVoicesVolumeMultiplier = otherVoicesVolume / 100;
+        Object.keys(scoreData.voices).forEach(voiceKey => {
+          if (voiceKey !== 'tutti' && voiceKey !== selectedVoice) {
+            voicesToPlay[voiceKey] = otherVoicesVolumeMultiplier;
           }
         });
       }
-      const topNote = currentNote.notes[currentNote.notes.length - 1];
-      if (topNote && topNote !== 'REST') {
-        AudioEngine.highlightSungKey(topNote);
-      }
-    } else if (currentNote.note && currentNote.note !== 'REST') {
-      // Solo koorpartij (S, Mezzo, A, T of B): houd overgebonden noten (ties) vloeiend aan
-      if (!(currentNote.tiedContinuation && stepToPlay > 0)) {
-        playScoreNote(currentNote.note, Math.min(soundDuration * 1.06, 10.0));
-      }
-      AudioEngine.highlightSungKey(currentNote.note);
-    } else {
-      AudioEngine.highlightSungKey(null);
     }
+
+    // Play all voices for this step
+    let topNoteForHighlight = null;
+    Object.entries(voicesToPlay).forEach(([voiceKey, volumeMultiplier]) => {
+      let voiceNotes = null;
+      if (voiceKey === selectedVoice && notes) {
+        voiceNotes = notes;
+      } else if (scoreData && scoreData.voices && scoreData.voices[voiceKey]) {
+        voiceNotes = scoreData.voices[voiceKey];
+      }
+
+      if (voiceNotes && voiceNotes.length > stepToPlay) {
+        const noteData = voiceNotes[stepToPlay];
+        if (!noteData) return;
+
+        // Record top note for keyboard highlighting (only from main voice)
+        if (voiceKey === selectedVoice && !topNoteForHighlight) {
+          if (noteData.onsetEvents && Array.isArray(noteData.onsetEvents)) {
+            const activeArr = noteData.onsetEvents.filter(ev => ev && ev.note && ev.note !== 'REST');
+            if (activeArr.length > 0) {
+              topNoteForHighlight = activeArr[0].note;
+            }
+          } else if (noteData.notes && Array.isArray(noteData.notes)) {
+            const activeArr = noteData.notes.filter(n => n && n !== 'REST');
+            if (activeArr.length > 0) {
+              topNoteForHighlight = activeArr[0];
+            }
+          } else if (noteData.note && noteData.note !== 'REST') {
+            topNoteForHighlight = noteData.note;
+          }
+        }
+
+        // Play onset events (Tutti mode with exact timings)
+        if (noteData.onsetEvents && Array.isArray(noteData.onsetEvents)) {
+          noteData.onsetEvents.forEach(ev => {
+            if (ev && ev.note && ev.note !== 'REST') {
+              const evSec = (ev.soundDur || stepDur) * (60 / currentBpm);
+              playScoreNote(ev.note, Math.min(evSec * 1.06, 10.0), volumeMultiplier);
+            }
+          });
+        }
+        // Play divisi chords
+        else if (noteData.notes && Array.isArray(noteData.notes)) {
+          if (!(noteData.tiedContinuation && stepToPlay > 0)) {
+            noteData.notes.forEach(n => {
+              if (n && n !== 'REST') {
+                playScoreNote(n, Math.min(soundDuration * 1.06, 10.0), volumeMultiplier);
+              }
+            });
+          }
+        }
+        // Play single notes
+        else if (noteData.note && noteData.note !== 'REST') {
+          if (!(noteData.tiedContinuation && stepToPlay > 0)) {
+            playScoreNote(noteData.note, Math.min(soundDuration * 1.06, 10.0), volumeMultiplier);
+          }
+        }
+      }
+    });
+
+    AudioEngine.highlightSungKey(topNoteForHighlight);
 
     syncCursorToStep(stepToPlay);
 
@@ -1839,6 +1950,12 @@ const ScoreViewer = (() => {
     const voiceSelect = document.getElementById('voice-part-select');
     if (voiceSelect && voiceSelect.value !== selectedVoice) {
       voiceSelect.value = selectedVoice;
+    }
+
+    // Update volume slider visibility: hide when Tutti is selected, show otherwise
+    const volumeContainer = document.getElementById('other-voices-volume-container');
+    if (volumeContainer) {
+      volumeContainer.style.display = selectedVoice === 'tutti' ? 'none' : 'flex';
     }
 
     const scoreData = SCORES[activeScoreKey];

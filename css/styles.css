@@ -1745,7 +1745,7 @@ a.tool-item-card:focus {
 .voice-pills-bar {
   display: flex;
   gap: 0.25rem;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   width: 100%;
@@ -1818,6 +1818,74 @@ a.tool-item-card:focus {
 
 .voice-pill[data-voice="tutti"].active {
   background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+}
+
+/* Volume Slider for Other Voices */
+#other-voices-volume-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  flex-shrink: 0;
+}
+
+#other-voices-volume-slider {
+  width: 120px;
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(to right, #cbd5e1 0%, #cbd5e1 100%);
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+#other-voices-volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(99, 102, 241, 0.4);
+  transition: all 0.2s ease;
+  border: 2px solid #0a0d14;
+}
+
+#other-voices-volume-slider::-webkit-slider-thumb:hover {
+  box-shadow: 0 2px 10px rgba(99, 102, 241, 0.6);
+  transform: scale(1.15);
+}
+
+#other-voices-volume-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(99, 102, 241, 0.4);
+  border: 2px solid #0a0d14;
+  transition: all 0.2s ease;
+}
+
+#other-voices-volume-slider::-moz-range-thumb:hover {
+  box-shadow: 0 2px 10px rgba(99, 102, 241, 0.6);
+  transform: scale(1.15);
+}
+
+#other-voices-volume-slider:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Mobile responsive: volume slider on separate line */
+@media (max-width: 768px) {
+  #other-voices-volume-container {
+    width: 100%;
+    margin-left: 0;
+    margin-top: 8px;
+    justify-content: flex-start;
+  }
 }
 
 /* Pillar 5 Dedicated Action Bar & Discreet Multi-Pillar Actions */
